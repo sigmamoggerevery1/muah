@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Muah</title>
+<meta name="description" content="A tiny pixel-art app with one big button that sends a kiss to the other person's phone.">
+<meta name="theme-color" content="#160f2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Muah">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#160f2e;--ink:#f3ecff;--mute:#b4a6dc;--pink:#ff4f7b;--soft:#ff9ec4;--gold:#ffd36b;--deep:#241a4a;--line:#4a3d86}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Pixelify Sans',system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+.app{height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px);max-width:520px;margin:0 auto;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top h1{font-size:28px;line-height:1.05;margin:0;color:var(--soft)}
+.status{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;background:#7a6f99}
+.dot.on{background:#5fe08f;box-shadow:0 0 8px #5fe08f}
+.dot.err{background:#ff6b6b}
+button{font:inherit;font-weight:700;font-size:16px;min-height:44px;padding:8px 18px;background:var(--soft);color:#2a0f20;border:0;border-radius:6px;box-shadow:0 4px 0 #b84a72;cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #b84a72}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.ghost{background:var(--deep);color:var(--ink);box-shadow:0 4px 0 #0a0616}
+.stage{flex:1;display:grid;place-items:center;position:relative}
+#kiss{background:none;box-shadow:none;padding:0;border-radius:50%;width:min(72vw,320px);aspect-ratio:1;display:grid;place-items:center;position:relative;touch-action:manipulation}
+#kiss::before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,#ff4f7b44,#ff4f7b00 70%);animation:pulse 2.4s ease-in-out infinite}
+#kiss svg{width:78%;height:auto;position:relative;transition:transform .12s;filter:drop-shadow(0 8px 0 #0a0616)}
+#kiss:active{transform:none;box-shadow:none}
+#kiss.press svg{transform:scale(.86)}
+.hint{text-align:center;color:var(--mute);margin:0}
+.hint b{color:var(--ink)}
+#combo{position:absolute;top:8%;right:8%;font-size:40px;font-weight:700;color:var(--gold);text-shadow:3px 3px 0 #3b2a66;opacity:0;transition:opacity .2s}
+#combo.show{opacity:1;animation:pop .25s}
+#sent{position:absolute;bottom:2%;left:0;right:0;text-align:center;color:var(--soft);font-weight:600;opacity:0;transition:opacity .3s}
+#sent.show{opacity:1}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.stat{background:var(--deep);border:2px solid var(--line);border-radius:8px;padding:8px 12px}
+.stat b{display:block;font-size:30px;line-height:1.1;color:var(--soft)}
+.stat span{font-size:14px;color:var(--mute)}
+.log{list-style:none;margin:0;padding:0;font-size:15px;color:var(--mute);max-height:22vh;overflow:auto}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-bottom:1px solid #2a2150}
+.log li.in{color:var(--ink)}
+.h{position:absolute;pointer-events:none;width:18px;animation:fly 1.3s ease-out forwards}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:10}
+#inbox{background:#ff4f7bee;color:#2a0f20;overflow:hidden}
+#inbox h2{font-size:clamp(30px,9vw,46px);line-height:1.05;margin:12px 0 4px}
+#inbox p{margin:0 0 20px;font-size:18px}
+#inbox .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#inbox button{background:#fff;box-shadow:0 4px 0 #a8123f}
+#inbox .ghost{background:#ffffff55;color:#2a0f20;box-shadow:none}
+.stamp{position:absolute;width:90px;opacity:.85;animation:stamp .4s ease-out backwards}
+#who{background:var(--bg)}
+#who h2{font-size:38px;line-height:1.05;margin:16px 0 6px;color:var(--soft)}
+#who .row,.sheet .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+#who button{min-width:130px;font-size:20px}
+#settings{background:#0a0616cc;place-items:end center;padding:0}
+.sheet{background:var(--deep);border-top:3px solid var(--line);border-radius:14px 14px 0 0;width:100%;max-width:520px;padding:20px 20px calc(env(safe-area-inset-bottom) + 20px);text-align:left;max-height:90dvh;overflow:auto}
+.sheet h2{margin:0 0 8px;font-size:26px;line-height:1.1}
+.sheet ol{padding-left:20px;margin:8px 0}
+.sheet code{background:#0a0616;padding:2px 6px;border-radius:4px;font-size:15px;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+.sheet a{color:var(--soft)}
+.sheet p{margin:8px 0}
+.small{font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.6}}
+@keyframes pop{from{transform:scale(.4)}}
+@keyframes fly{to{transform:translate(var(--dx),-220px) scale(.6) rotate(var(--r));opacity:0}}
+@keyframes stamp{from{transform:scale(2.4) rotate(var(--r));opacity:0}}
+@media(prefers-reduced-motion:reduce){#kiss::before,.h,.stamp,#combo.show{animation:none}.h{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <h1>Muah</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="stxt">Connecting</span></div>
+    <button class="ghost" id="open-settings">Settings</button>
+  </div>
+  <div class="stage" id="stage">
+    <button id="kiss" aria-label="Send a kiss"></button>
+    <div id="combo"></div>
+    <div id="sent"></div>
+  </div>
+  <p class="hint">Tap to send <b id="to">her</b> a kiss. Tap fast for more.</p>
+  <div class="stats">
+    <div class="stat"><b id="s-sent">0</b><span>sent today</span></div>
+    <div class="stat"><b id="s-got">0</b><span>received today</span></div>
+  </div>
+  <ul class="log" id="log"></ul>
+</div>
+
+<div class="overlay" id="inbox" hidden>
+  <div>
+    <div id="bigkiss" style="width:min(60vw,240px);margin:0 auto"></div>
+    <h2 id="in-title"></h2>
+    <p id="in-sub"></p>
+    <div class="row"><button id="kiss-back">Kiss back</button><button class="ghost" id="in-close">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="who" hidden>
+  <div>
+    <div id="whokiss" style="width:160px;margin:0 auto"></div>
+    <h2>Whose phone is this?</h2>
+    <p class="small">You only choose this once.</p>
+    <div class="row"><button data-me="u">Ugur</button><button data-me="n">Nargiz</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="settings" hidden>
+  <div class="sheet">
+    <h2>Settings</h2>
+    <p>This phone belongs to <b id="me-name"></b>.</p>
+    <h2 style="font-size:20px;margin-top:18px">Get kisses when the app is closed</h2>
+    <ol>
+      <li>Install the free <b>ntfy</b> app: <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone</a></li>
+      <li>In ntfy, tap <b>+</b> and subscribe to this topic:<br><code id="my-topic"></code> <button class="ghost" id="copy" style="min-height:36px;padding:4px 12px;font-size:14px">Copy</button></li>
+    </ol>
+    <p class="small">Kisses travel through the free public ntfy.sh server. The topic name works like a secret address, so only share it with each other.</p>
+    <div class="row"><button class="ghost" id="switch">Switch person</button><button id="close-settings">Done</button></div>
+  </div>
+</div>
+
+<script>
+{
+/* ===== The two of you ===== */
+const NAMES={u:'Ugur',n:'Nargiz'};
+const TOPIC={u:'muah-dxsmwjnugzlw-ugur',n:'muah-dxsmwjnugzlw-nargiz'}; // each person's inbox on ntfy
+const SERVER='https://ntfy.sh';
+/* ========================== */
+
+const $=id=>document.getElementById(id);
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+let me=ls('muah-me'),partner=me==='u'?'n':'u';
+
+/* pixel art */
+const LIPS=['....XXX..XXX....','..XXRRRXXRRRXX..','.XRHHRRRRRHHRRX.','XRRRRRRRRRRRRRRX','XDDDDDDDDDDDDDDX','XRRRRRRRRRRRRRRX','.XRRRRRRRRRRHRX.','..XRRRRRRRRRRX..','...XXRRRRRRXX...','.....XXXXXX.....'];
+const HEART=['.XX.XX.','XRRXRRX','XRHRRRX','XRRRRRX','.XRRRX.','..XRX..','...X...'];
+const COL={X:'#3a0a1c',R:'#ff4f7b',D:'#a8123f',H:'#ffb3c8'};
+function svg(grid,cols=COL){let r='';grid.forEach((row,y)=>[...row].forEach((c,x)=>{if(cols[c])r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${cols[c]}"/>`}));return `<svg viewBox="0 0 ${grid[0].length} ${grid.length}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">${r}</svg>`}
+const lipsSVG=svg(LIPS),heartSVG=svg(HEART);
+$('kiss').innerHTML=lipsSVG;$('bigkiss').innerHTML=lipsSVG;$('whokiss').innerHTML=lipsSVG;
+
+/* sound */
+let ac=null;
+function audio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(f1,f2,d,v,t0=0){if(!ac)return;const t=ac.currentTime+t0,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const smack=()=>{tone(420,1300,.09,.18);tone(900,400,.06,.08,.05)};
+const chime=()=>[0,4,7,12].forEach((n,i)=>tone(660*2**(n/12),660*2**(n/12)*1.01,.5,.1,i*.1));
+
+/* state */
+let log=[];try{log=JSON.parse(ls('muah-log')||'[]')}catch(e){}
+let seen=new Set(log.map(x=>x.id));
+let queue=[];try{queue=JSON.parse(ls('muah-queue')||'[]')}catch(e){}
+const save=()=>{log=log.slice(0,200);ls('muah-log',JSON.stringify(log));ls('muah-queue',JSON.stringify(queue))};
+const isToday=t=>new Date(t).toDateString()===new Date().toDateString();
+const plural=n=>n===1?'a kiss':`${n} kisses`;
+function render(){
+  if(!me)return;
+  $('to').textContent=NAMES[partner];$('me-name').textContent=NAMES[me];$('my-topic').textContent=TOPIC[me];
+  const today=log.filter(x=>isToday(x.t));
+  $('s-sent').textContent=today.filter(x=>x.from===me).reduce((a,x)=>a+x.n,0);
+  $('s-got').textContent=today.filter(x=>x.from!==me).reduce((a,x)=>a+x.n,0);
+  const ul=$('log');ul.innerHTML='';
+  log.slice(0,12).forEach(x=>{const li=document.createElement('li');li.className=x.from===me?'':'in';
+    const a=document.createElement('span');a.textContent=x.from===me?`You → ${NAMES[partner]}: ${plural(x.n)}`:`${NAMES[x.from]} → you: ${plural(x.n)}`;
+    const b=document.createElement('span');b.textContent=new Date(x.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});li.append(a,b);ul.append(li)});
+}
+function status(s){$('dot').className='dot'+(s==='on'?' on':s==='err'?' err':'');$('stxt').textContent=s==='on'?'Connected':s==='err'?(queue.length?'Offline, will send later':'Offline'):'Connecting'}
+
+/* receiving */
+function ingest(m,live){
+  if(!m||m.event!=='message'||seen.has(m.id))return;
+  seen.add(m.id);
+  const from=m.topic===TOPIC[me]?partner:me;
+  const n=parseInt(((m.message||'').match(/\d+/)||[1])[0])||1;
+  log.push({id:m.id,from,n,t:m.time*1000});log.sort((a,b)=>b.t-a.t);save();render();
+  if(live&&from!==me)incoming(n);
+}
+function incoming(n){
+  audio();chime();try{navigator.vibrate&&navigator.vibrate([90,60,90,60,160])}catch(e){}
+  $('in-title').textContent=`${NAMES[partner]} sent you ${plural(n)}`;
+  $('in-sub').textContent=n>4?'Someone really misses you.':'Muah!';
+  const box=$('inbox');box.querySelectorAll('.stamp').forEach(s=>s.remove());
+  for(let i=0;i<Math.min(n,12);i++){const s=document.createElement('div');s.className='stamp';s.innerHTML=lipsSVG;s.style.left=Math.random()*85+'%';s.style.top=Math.random()*85+'%';s.style.setProperty('--r',(Math.random()*60-30)+'deg');s.style.animationDelay=i*.12+'s';s.style.opacity=.35;box.prepend(s)}
+  box.hidden=false;
+}
+let es=null;
+async function connect(){
+  if(!me)return;
+  const topics=`${TOPIC.u},${TOPIC.n}`;
+  try{const r=await fetch(`${SERVER}/${topics}/json?poll=1&since=24h`);const txt=await r.text();txt.split('\n').filter(Boolean).forEach(l=>{try{ingest(JSON.parse(l),false)}catch(e){}})}catch(e){status('err')}
+  es?.close();
+  es=new EventSource(`${SERVER}/${topics}/sse`);
+  es.onopen=()=>{status('on');flushQueue()};
+  es.onmessage=e=>{try{ingest(JSON.parse(e.data),true)}catch(err){}};
+  es.onerror=()=>status('err');
+}
+
+/* sending */
+let pending=0,timer=null;
+function burst(){
+  const st=$('stage'),r=st.getBoundingClientRect();
+  for(let i=0;i<6;i++){const h=document.createElement('div');h.className='h';h.innerHTML=heartSVG;h.style.left=(r.width/2-9+(Math.random()-.5)*120)+'px';h.style.top=(r.height/2-20)+'px';h.style.setProperty('--dx',(Math.random()-.5)*160+'px');h.style.setProperty('--r',(Math.random()-.5)*90+'deg');st.append(h);setTimeout(()=>h.remove(),1400)}
+}
+function tap(){
+  audio();smack();burst();
+  const k=$('kiss');k.classList.add('press');setTimeout(()=>k.classList.remove('press'),110);
+  pending++;const c=$('combo');c.textContent='x'+pending;c.classList.remove('show');void c.offsetWidth;c.classList.add('show');
+  clearTimeout(timer);timer=setTimeout(flush,1200);
+}
+function flush(){
+  const n=pending;pending=0;$('combo').classList.remove('show');if(!n)return;
+  queue.push({n,at:Date.now()});save();flushQueue();
+  const s=$('sent');s.textContent=`Sending ${plural(n)} to ${NAMES[partner]}...`;s.classList.add('show');
+}
+let sending=false;
+async function flushQueue(){
+  if(sending||!queue.length)return;sending=true;
+  while(queue.length){
+    const q=queue[0];
+    try{
+      const r=await fetch(`${SERVER}/`,{method:'POST',body:JSON.stringify({topic:TOPIC[partner],title:`${NAMES[me]} sent you ${plural(q.n)}`,message:q.n===1?'1 kiss for you':`${q.n} kisses for you`,tags:['kiss'],priority:4})});
+      if(!r.ok)throw new Error(r.status);
+      queue.shift();save();
+      const s=$('sent');s.textContent=`${q.n===1?'Kiss':`${q.n} kisses`} sent to ${NAMES[partner]}`;s.classList.add('show');clearTimeout(s._t);s._t=setTimeout(()=>s.classList.remove('show'),2200);
+    }catch(e){status('err');const s=$('sent');s.textContent='Not sent yet, will retry';s.classList.add('show');break}
+  }
+  sending=false;
+}
+setInterval(flushQueue,10000);
+addEventListener('online',()=>{flushQueue();connect()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)connect()});
+
+/* wiring */
+$('kiss').addEventListener('click',tap);
+$('kiss-back').addEventListener('click',()=>{$('inbox').hidden=true;tap()});
+$('in-close').addEventListener('click',()=>$('inbox').hidden=true);
+document.querySelectorAll('#who [data-me]').forEach(b=>b.addEventListener('click',()=>{me=b.dataset.me;partner=me==='u'?'n':'u';ls('muah-me',me);$('who').hidden=true;render();connect()}));
+$('open-settings').addEventListener('click',()=>{$('settings').hidden=false});
+$('close-settings').addEventListener('click',()=>{$('settings').hidden=true});
+$('settings').addEventListener('click',e=>{if(e.target.id==='settings')$('settings').hidden=true});
+$('switch').addEventListener('click',()=>{$('settings').hidden=true;$('who').hidden=false});
+$('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(TOPIC[me]);e.target.textContent='Copied'}catch(err){e.target.textContent='Select it above'}});
+
+if(!me)$('who').hidden=false;else{render();connect()}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
