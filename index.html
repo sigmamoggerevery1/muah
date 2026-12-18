@@ -181,14 +181,17 @@ function render(){
 function status(s){$('dot').className='dot'+(s==='on'?' on':s==='err'?' err':'');$('stxt').textContent=s==='on'?'Connected':s==='err'?(queue.length?'Offline, will send later':'Offline'):'Connecting'}
 
 /* receiving */
-function ingest(m,live){
-  if(!m||m.event!=='message'||seen.has(m.id))return;
+// Adds a message to the history. Returns how many kisses it brought in from the partner (0 if old or sent by me).
+function ingest(m){
+  if(!m||m.event!=='message'||seen.has(m.id))return 0;
   seen.add(m.id);
   const from=m.topic===TOPIC[me]?partner:me;
   const n=parseInt(((m.message||'').match(/\d+/)||[1])[0])||1;
   log.push({id:m.id,from,n,t:m.time*1000});log.sort((a,b)=>b.t-a.t);save();render();
-  if(live&&from!==me)incoming(n);
+  return from!==me?n:0;
 }
+// fetch that gives up after a few seconds instead of hanging forever on a bad mobile connection
+function fetchT(url,opt={},ms=10000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t))}
 function incoming(n){
   audio();chime();try{navigator.vibrate&&navigator.vibrate([90,60,90,60,160])}catch(e){}
   $('in-title').textContent=`${NAMES[partner]} sent you ${plural(n)}`;
@@ -197,17 +200,29 @@ function incoming(n){
   for(let i=0;i<Math.min(n,12);i++){const s=document.createElement('div');s.className='stamp';s.innerHTML=lipsSVG;s.style.left=Math.random()*85+'%';s.style.top=Math.random()*85+'%';s.style.setProperty('--r',(Math.random()*60-30)+'deg');s.style.animationDelay=i*.12+'s';s.style.opacity=.35;box.prepend(s)}
   box.hidden=false;
 }
-let es=null;
+let es=null,firstLoad=true;
+const topics=()=>`${TOPIC.u},${TOPIC.n}`;
+// Fetches recent kisses. Kisses that arrived while the app was asleep pop up once it is open again.
+async function catchUp(since){
+  if(!me)return;
+  try{
+    const r=await fetchT(`${SERVER}/${topics()}/json?poll=1&since=${since}`);const txt=await r.text();
+    let got=0;txt.split('\n').filter(Boolean).forEach(l=>{try{got+=ingest(JSON.parse(l))}catch(e){}});
+    if(got&&!firstLoad)incoming(got);
+    firstLoad=false;
+  }catch(e){status('err')}
+}
 async function connect(){
   if(!me)return;
-  const topics=`${TOPIC.u},${TOPIC.n}`;
-  try{const r=await fetch(`${SERVER}/${topics}/json?poll=1&since=24h`);const txt=await r.text();txt.split('\n').filter(Boolean).forEach(l=>{try{ingest(JSON.parse(l),false)}catch(e){}})}catch(e){status('err')}
+  await catchUp('24h');
   es?.close();
-  es=new EventSource(`${SERVER}/${topics}/sse`);
+  es=new EventSource(`${SERVER}/${topics()}/sse`);
   es.onopen=()=>{status('on');flushQueue()};
-  es.onmessage=e=>{try{ingest(JSON.parse(e.data),true)}catch(err){}};
+  es.onmessage=e=>{try{const n=ingest(JSON.parse(e.data));if(n)incoming(n)}catch(err){}};
   es.onerror=()=>status('err');
 }
+// Safety net while the app is open: check every 15 s in case the live connection silently dropped.
+setInterval(()=>{if(me&&!document.hidden)catchUp('1h')},15000);
 
 /* sending */
 let pending=0,timer=null;
@@ -229,16 +244,16 @@ function flush(){
 let sending=false;
 async function flushQueue(){
   if(sending||!queue.length)return;sending=true;
-  while(queue.length){
+  try{while(queue.length){
     const q=queue[0];
     try{
-      const r=await fetch(RELAY,{method:'POST',body:JSON.stringify({topic:TOPIC[partner],title:`${NAMES[me]} sent you ${plural(q.n)}`,message:q.n===1?'1 kiss for you':`${q.n} kisses for you`,tags:['kiss'],priority:4})});
+      const r=await fetchT(RELAY,{method:'POST',body:JSON.stringify({topic:TOPIC[partner],title:`${NAMES[me]} sent you ${plural(q.n)}`,message:q.n===1?'1 kiss for you':`${q.n} kisses for you`,tags:['kiss'],priority:4})});
       if(!r.ok)throw new Error(r.status);
       queue.shift();save();
       const s=$('sent');s.textContent=`${q.n===1?'Kiss':`${q.n} kisses`} sent to ${NAMES[partner]}`;s.classList.add('show');clearTimeout(s._t);s._t=setTimeout(()=>s.classList.remove('show'),2200);
-    }catch(e){status('err');const s=$('sent');s.textContent='Not sent yet, will retry';s.classList.add('show');break}
-  }
-  sending=false;
+    }catch(e){status('err');const s=$('sent');s.textContent='Not sent yet, retrying...';s.classList.add('show');break}
+  }}finally{sending=false}
+  if(queue.length)setTimeout(flushQueue,3000);
 }
 setInterval(flushQueue,10000);
 addEventListener('online',()=>{flushQueue();connect()});
@@ -256,7 +271,12 @@ $('switch').addEventListener('click',()=>{$('settings').hidden=true;$('who').hid
 $('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(TOPIC[me]);e.target.textContent='Copied'}catch(err){e.target.textContent='Select it above'}});
 
 if(!me)$('who').hidden=false;else{render();connect()}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  // When a new version of Muah is uploaded, load it straight away instead of running the old one.
+  const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded&&!pending&&!queue.length){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js').then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+}
 }
 </script>
 </body>
