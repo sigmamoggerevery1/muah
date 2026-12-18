@@ -137,7 +137,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 /* ===== The two of you ===== */
 const NAMES={u:'Ugur',n:'Nargiz'};
 const TOPIC={u:'muah-dxsmwjnugzlw-ugur',n:'muah-dxsmwjnugzlw-nargiz'}; // each person's inbox on ntfy
-const SERVER='https://ntfy.sh';
+const SERVER='https://ntfy.sh';            // where kisses are received from
+const RELAY='https://muah-relay.09urec.workers.dev';              // where kisses are sent to (Cloudflare relay, passes them on to ntfy.sh)
 /* ========================== */
 
 const $=id=>document.getElementById(id);
@@ -231,7 +232,7 @@ async function flushQueue(){
   while(queue.length){
     const q=queue[0];
     try{
-      const r=await fetch(`${SERVER}/`,{method:'POST',body:JSON.stringify({topic:TOPIC[partner],title:`${NAMES[me]} sent you ${plural(q.n)}`,message:q.n===1?'1 kiss for you':`${q.n} kisses for you`,tags:['kiss'],priority:4})});
+      const r=await fetch(RELAY,{method:'POST',body:JSON.stringify({topic:TOPIC[partner],title:`${NAMES[me]} sent you ${plural(q.n)}`,message:q.n===1?'1 kiss for you':`${q.n} kisses for you`,tags:['kiss'],priority:4})});
       if(!r.ok)throw new Error(r.status);
       queue.shift();save();
       const s=$('sent');s.textContent=`${q.n===1?'Kiss':`${q.n} kisses`} sent to ${NAMES[partner]}`;s.classList.add('show');clearTimeout(s._t);s._t=setTimeout(()=>s.classList.remove('show'),2200);
